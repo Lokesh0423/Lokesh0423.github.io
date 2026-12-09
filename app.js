@@ -327,18 +327,48 @@ function setLayer(id){
   $('#layer-detail').innerHTML=`<p class="layer-kicker">${layer.kicker}</p><p>${layer.body}</p><a href="${source('secure-gitops-platform',layer.path)}" ${ext}>${esc(layer.path)} <span aria-hidden="true">↗</span></a>`;
 }
 
+const projectDiagrams={
+  gitops:['GitOps delivery',['Git','Build','Scan','Argo CD','Kubernetes']],
+  cicd:['Azure CI/CD',['Commit','Build','Tag','Push to ACR']],
+  helm:['Helm releases',['Chart','Values','Staging','Production']],
+  iac:['Azure infrastructure',['Terraform','VNet','AKS','Monitor']],
+  local:['Local Kubernetes',['Docker','Config','Minikube','Probes']],
+  aws:['AWS hosting labs',['EC2','Apache','S3']],
+  troubleshooting:['Orders Service',['Flask','PostgreSQL','Readiness','Recovery']],
+  startup:['Startup config',['Read config','Reject input','Correct value','Verify']],
+  listener:['HTTP listener',['Local 200','Refused','Rebind','HTTP 200']]
+};
+
 function projectVisual(p){
-  const status=p.visual==='troubleshooting'?'Local incident exercises':p.visual==='cicd'?'Historical evidence':p.visual==='aws'?'Practice history':'Source walkthrough';
-  let graphic='';
-  if(p.visual==='gitops')graphic='<div class="platform-map"><div class="platform-node"><span>01 / SOURCE</span><b>{ git }</b><small>Versioned configuration</small></div><div class="platform-node"><span>02 / VALIDATE</span><b>[ CI + Trivy ]</b><small>Test and image scan</small></div><div class="platform-node"><span>04 / OBSERVE</span><b>/metrics</b><small>Prometheus instrumentation</small></div><div class="platform-node"><span>03 / RECONCILE</span><b>&lt; Argo CD &gt;</b><small>Helm desired state</small></div></div>';
-  if(p.visual==='cicd')graphic='<div class="pipeline-proof"><img src="assets/azure-build-completed.png" alt="" width="500" height="400"><div><span class="proof-label">ORIGINAL RUN EVIDENCE</span><b>Build. Push. Recorded.</b><small>Azure DevOps · 13 Jun 2026</small><span class="proof-timing">1m 0s <i>build stage</i></span></div></div>';
-  if(p.visual==='helm')graphic='<span class="mini-node">Shared chart</span><span>→</span><span class="mini-node">staging · 1</span><span>/</span><span class="mini-node">prod · 3</span>';
-  if(p.visual==='iac')graphic='<span class="mini-node">VNet</span><span>+</span><span class="mini-node">AKS</span><span>+</span><span class="mini-node">Monitor</span>';
-  if(p.visual==='local')graphic='<span class="mini-node">Docker</span><span>→</span><span class="mini-node">Minikube</span><span>←</span><span class="mini-node">Config</span>';
-  if(p.visual==='aws')graphic='<span class="mini-node">EC2 + Apache</span><span>/</span><span class="mini-node">S3 static site</span>';
-  if(p.visual==='troubleshooting')graphic='<span class="mini-node">Flask API</span><span>→</span><span class="mini-node">PostgreSQL</span><span>→</span><span class="mini-node">Volume</span>';
-  const caption={troubleshooting:'LOGS / READINESS / DATA PERSISTENCE',gitops:'DECLARATIVE DELIVERY / APPLICATION SIGNALS',cicd:'ORIGINAL SCREENSHOTS INSIDE THE CASE STUDY',helm:'CONFIGURATION VALUES, NOT LOAD-TEST RESULTS',iac:'THREE MODULES / TWO ENVIRONMENT ENTRY POINTS',local:'IMAGE-BUILD EVIDENCE / RUNTIME VALIDATION PENDING',aws:'TWO LABS / SSH & OBJECT-KEY TROUBLESHOOTING'}[p.visual];
-  return `<div class="project-visual visual-${p.visual}" aria-hidden="true"><div class="visual-top"><span>PROJECT / ${p.number}</span><span class="visual-status"><i></i>${status}</span></div><div class="diagram-mini">${graphic}</div><span class="visual-caption">${caption}</span></div>`;
+  const [title,steps]=projectDiagrams[p.visual];
+  const sectors=steps.map((step,i)=>'<span style="display:inline-block;margin:.18rem;padding:.2rem .42rem;border:1px solid #cddbd6;border-radius:6px;color:#253538;background:#fff">'+(i+1)+'. '+step+'</span>').join('');
+  return '<figure style="margin:0;padding:1rem;text-align:center;background:#f3f8f6;border:1px solid #dce8e3;border-radius:16px;color:#253538"><canvas data-project-diagram="'+p.visual+'" width="480" height="340" aria-hidden="true" style="display:block;width:100%;max-width:290px;height:auto;margin:auto"></canvas><figcaption><strong>'+title+'</strong><div style="margin-top:.4rem;font-size:.78rem">'+sectors+'</div></figcaption></figure>';
+}
+
+function drawProjectDiagrams(root){
+  const colors=['#edbd35','#1698a8','#3d4c50'];
+  for(const canvas of root.querySelectorAll('canvas[data-project-diagram]')){
+    const context=canvas.getContext('2d');
+    if(!context){canvas.hidden=true;continue;}
+    const [title,steps]=projectDiagrams[canvas.dataset.projectDiagram];
+    const x=240,y=170,angle=2*Math.PI/steps.length;
+    steps.forEach((step,i)=>{
+      const start=i*angle-Math.PI/2;
+      context.beginPath();
+      context.strokeStyle=colors[i%colors.length];
+      context.lineWidth=44;
+      context.arc(x,y,126,start+.045,start+angle-.045);
+      context.stroke();
+      context.fillStyle=i%colors.length===0?'#253538':'#fff';
+      context.font='bold 24px system-ui';
+      context.textAlign='center';
+      context.textBaseline='middle';
+      context.fillText(String(i+1),x+126*Math.cos(start+angle/2),y+126*Math.sin(start+angle/2));
+    });
+    context.fillStyle='#253538';
+    context.font='bold 26px system-ui';
+    context.fillText(title,x,y,205);
+  }
 }
 
 function renderFilters(){
@@ -351,6 +381,7 @@ function renderProjects(){
   $('#project-count').textContent=`${selected.length} of ${projects.length} case studies${activeFilter==='All'?'':` · ${activeFilter}`}`;
   $('#empty-state').hidden=selected.length>0;
   $('#project-grid').innerHTML=selected.map(p=>`<article class="project-card ${p.id==='secure-gitops-platform'?'featured':''}">${projectVisual(p)}<div class="project-body"><p class="card-category">${p.category}</p><h3>${p.title}</h3><p class="project-description">${p.description}</p><div class="tags">${p.stack.map(t=>`<span class="tag">${t}</span>`).join('')}</div><p class="card-outcome">${p.outcome}</p><div class="card-bottom"><button class="case-link" data-open="${p.id}" aria-label="Read case study: ${p.title}">Explore case study <span aria-hidden="true">↗</span></button>${p.id==='aws-web-hosting-labs'?'<span class="source-link">Practice notes</span>':`<a class="source-link" href="${GH+p.id}" ${ext} aria-label="Source repository: ${p.title}">Source ↗</a>`}</div></div></article>`).join('');
+  drawProjectDiagrams($('#project-grid'));
 }
 
 function renderMetric(id){
@@ -463,3 +494,12 @@ const progressBar=document.querySelector('#scroll-progress');
 function updateScrollProgress(){if(!progressBar)return;const max=document.documentElement.scrollHeight-window.innerHeight;progressBar.style.transform=`scaleX(${max>0?window.scrollY/max:0})`;}
 window.addEventListener('scroll',updateScrollProgress,{passive:true});updateScrollProgress();
 
+
+for(const [selector,visual] of [['.lab-spotlight','troubleshooting'],['#troubleshooting img[src="assets/startup-config-output.png"]','startup'],['#troubleshooting img[src="assets/ec2-listener-terminal.png"]','listener']]){
+  const target=document.querySelector(selector);
+  if(!target)continue;
+  const container=target.closest('figure')??target;
+  if(visual==='troubleshooting')container.insertAdjacentHTML('beforeend',projectVisual({visual}));
+  else container.insertAdjacentHTML('beforebegin',projectVisual({visual}));
+}
+drawProjectDiagrams(document);
